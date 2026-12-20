@@ -1,0 +1,9 @@
+# username/password lus aussi via variables d'environnement NET_USER / NET_PASS
+devices:
+  - {name: EDGE-R1,  host: 10.255.0.1,   type: cisco_ios}
+  - {name: CORE-SW1, host: 10.10.99.2,   type: cisco_ios}
+  - {name: CORE-SW2, host: 10.10.99.3,   type: cisco_ios}
+  - {name: ACC-SW1,  host: 10.10.99.11,  type: cisco_ios}
+  - {name: ACC-SW2,  host: 10.10.99.12,  type: cisco_ios}
+  - {name: ACC-SW3,  host: 10.10.99.13,  type: cisco_ios}
+  - {name: BR-R1,    host: 10.255.0.21,  type: cisco_ios}

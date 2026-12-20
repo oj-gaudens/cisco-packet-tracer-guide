@@ -1,0 +1,150 @@
+! ===== CORE-SW1 (HSRP actif : VLAN 10,30,50,70,99 ; standby : 20,40,60,80) =====
+hostname CORE-SW1
+no ip domain-lookup
+service password-encryption
+enable secret Cyber#2026
+ip routing
+spanning-tree mode rapid-pvst
+spanning-tree vlan 10,30,40,50,60,70,80,99 root primary
+spanning-tree vlan 20 root secondary
+
+vlan 10
+ name DIRECTION
+vlan 20
+ name COMPTA
+vlan 30
+ name IT-DEV
+vlan 40
+ name SERVEURS
+vlan 50
+ name VOIX
+vlan 60
+ name WIFI-CORP
+vlan 70
+ name WIFI-INVITES
+vlan 80
+ name SOC
+vlan 99
+ name MGMT
+vlan 999
+ name BLACKHOLE
+
+interface loopback0
+ ip address 10.255.0.11 255.255.255.255
+interface gig1/0/24
+ description VERS-FW-ASA
+ no switchport
+ ip address 10.0.0.2 255.255.255.252
+ no shutdown
+interface gig1/0/23
+ description VERS-CORE-SW2
+ no switchport
+ ip address 10.0.1.1 255.255.255.252
+ no shutdown
+interface range gig1/0/1 - 3
+ description TRUNK-VERS-ACCES
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30,40,50,60,70,80,99
+ switchport trunk native vlan 999
+ switchport nonegotiate
+
+! SVI + HSRP (adresse 1 = virtuelle, SW1 = .2, SW2 = .3)
+interface vlan 10
+ ip address 10.10.10.2 255.255.255.0
+ ip helper-address 10.10.40.10
+ standby version 2
+ standby 10 ip 10.10.10.1
+ standby 10 priority 110
+ standby 10 preempt
+interface vlan 20
+ ip address 10.10.20.2 255.255.255.0
+ ip helper-address 10.10.40.10
+ standby version 2
+ standby 20 ip 10.10.20.1
+ standby 20 priority 100
+ standby 20 preempt
+interface vlan 30
+ ip address 10.10.30.2 255.255.255.0
+ ip helper-address 10.10.40.10
+ standby version 2
+ standby 30 ip 10.10.30.1
+ standby 30 priority 110
+ standby 30 preempt
+interface vlan 40
+ ip address 10.10.40.2 255.255.255.0
+ standby version 2
+ standby 40 ip 10.10.40.1
+ standby 40 priority 100
+ standby 40 preempt
+interface vlan 50
+ ip address 10.10.50.2 255.255.255.0
+ ip helper-address 10.10.40.10
+ standby version 2
+ standby 50 ip 10.10.50.1
+ standby 50 priority 110
+ standby 50 preempt
+interface vlan 60
+ ip address 10.10.60.2 255.255.255.0
+ ip helper-address 10.10.40.10
+ standby version 2
+ standby 60 ip 10.10.60.1
+ standby 60 priority 100
+ standby 60 preempt
+interface vlan 70
+ ip address 10.10.70.2 255.255.255.0
+ ip helper-address 10.10.40.10
+ ip access-group INVITES-IN in
+ standby version 2
+ standby 70 ip 10.10.70.1
+ standby 70 priority 110
+ standby 70 preempt
+interface vlan 80
+ ip address 10.10.80.2 255.255.255.0
+ standby version 2
+ standby 80 ip 10.10.80.1
+ standby 80 priority 100
+ standby 80 preempt
+interface vlan 99
+ ip address 10.10.99.2 255.255.255.0
+ standby version 2
+ standby 99 ip 10.10.99.1
+ standby 99 priority 110
+ standby 99 preempt
+
+! Invités : Internet seulement (DNS + web), jamais le LAN
+ip access-list extended INVITES-IN
+ permit udp any host 10.10.40.10 eq 53
+ permit udp any eq 68 any eq 67
+ deny ip 10.10.70.0 0.0.0.255 10.0.0.0 0.255.255.255
+ deny ip 10.10.70.0 0.0.0.255 172.16.0.0 0.15.255.255
+ permit tcp 10.10.70.0 0.0.0.255 any eq 80
+ permit tcp 10.10.70.0 0.0.0.255 any eq 443
+ deny ip any any
+
+! Routage : OSPF interne + défaut vers l'ASA
+router ospf 1
+ router-id 10.255.0.11
+ passive-interface default
+ no passive-interface gig1/0/23
+ network 10.10.0.0 0.0.255.255 area 0
+ network 10.0.1.0 0.0.0.3 area 0
+ default-information originate always
+ip route 0.0.0.0 0.0.0.0 10.0.0.1
+
+! Administration
+ip domain-name cybercorp.local
+username admin privilege 15 secret Cyber#2026
+crypto key generate rsa modulus 2048
+ip ssh version 2
+line vty 0 15
+ login local
+ transport input ssh
+ access-class 10 in
+access-list 10 permit 10.10.99.0 0.0.0.255
+access-list 10 permit 10.10.30.0 0.0.0.255
+logging host 10.10.80.10
+service timestamps log datetime msec
+ntp server 10.10.40.12
+no ip http server
+end
+wr

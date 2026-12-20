@@ -1,0 +1,11 @@
+vlan,nom,sous_reseau,description
+10,DIRECTION,10.10.10.0/24,Direction
+20,COMPTA,10.10.20.0/24,Compta
+30,IT-DEV,10.10.30.0/24,IT
+40,SERVEURS,10.10.40.0/24,Serveurs internes
+50,VOIX,10.10.50.0/24,Telephonie
+60,WIFI-CORP,10.10.60.0/24,Wi-Fi salaries
+70,WIFI-INVITES,10.10.70.0/24,Wi-Fi invites
+80,SOC,10.10.80.0/24,Supervision
+99,MGMT,10.10.99.0/24,Administration
+999,BLACKHOLE,,Ports inutilises

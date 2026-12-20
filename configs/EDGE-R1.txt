@@ -1,0 +1,69 @@
+! ===== EDGE-R1 (bordure + tunnel VPN) =====
+hostname EDGE-R1
+no ip domain-lookup
+service password-encryption
+enable secret Cyber#2026
+interface loopback0
+ ip address 10.255.0.1 255.255.255.255
+interface gig0/0
+ description VERS-ISP
+ ip address 198.51.100.2 255.255.255.252
+ ip access-group ANTISPOOF in
+ no shutdown
+interface gig0/1
+ description VERS-FW-ASA
+ ip address 203.0.113.1 255.255.255.248
+ no shutdown
+ip route 0.0.0.0 0.0.0.0 198.51.100.1
+! Retour vers le LAN (derrière l'ASA)
+ip route 10.10.0.0 255.255.0.0 203.0.113.2
+ip route 172.16.100.0 255.255.255.0 203.0.113.2
+ip route 10.20.0.0 255.255.0.0 10.255.255.2
+
+! Anti-spoofing : refuser les adresses privées/loopback venant d'Internet
+ip access-list extended ANTISPOOF
+ deny ip 10.0.0.0 0.255.255.255 any
+ deny ip 172.16.0.0 0.15.255.255 any
+ deny ip 192.168.0.0 0.0.255.255 any
+ deny ip 127.0.0.0 0.255.255.255 any
+ deny ip 203.0.113.0 0.0.0.7 any
+ permit ip any any
+
+! --- VPN GRE protégé par IPsec vers l'agence ---
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha
+ authentication pre-share
+ group 5
+crypto isakmp key VPN#Cyber2026 address 192.0.2.2
+crypto ipsec transform-set TS esp-aes 256 esp-sha-hmac
+ mode transport
+access-list 150 permit gre host 198.51.100.2 host 192.0.2.2
+crypto map CMAP 10 ipsec-isakmp
+ set peer 192.0.2.2
+ set transform-set TS
+ match address 150
+interface gig0/0
+ crypto map CMAP
+interface tunnel0
+ ip address 10.255.255.1 255.255.255.252
+ tunnel source 198.51.100.2
+ tunnel destination 192.0.2.2
+ tunnel mode gre ip
+! SSH
+ip domain-name cybercorp.local
+username admin privilege 15 secret Cyber#2026
+crypto key generate rsa modulus 2048
+ip ssh version 2
+line vty 0 4
+ login local
+ transport input ssh
+ access-class 10 in
+access-list 10 permit 10.10.99.0 0.0.0.255
+access-list 10 permit 10.10.30.0 0.0.0.255
+logging host 10.10.80.10
+service timestamps log datetime msec
+ntp server 10.10.40.12
+no ip http server
+end
+wr

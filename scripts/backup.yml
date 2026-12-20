@@ -1,0 +1,14 @@
+---
+- name: Sauvegarde des configurations Cisco
+  hosts: cisco
+  gather_facts: no
+  tasks:
+    - name: Récupérer la running-config
+      cisco.ios.ios_command:
+        commands: show running-config
+      register: cfg
+    - name: Enregistrer en local
+      ansible.builtin.copy:
+        content: "{{ cfg.stdout[0] }}"
+        dest: "backups/{{ inventory_hostname }}.cfg"
+      delegate_to: localhost

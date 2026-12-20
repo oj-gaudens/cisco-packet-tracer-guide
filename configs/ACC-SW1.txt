@@ -1,0 +1,98 @@
+! ===== ACC-SW1 (accès : Direction / Compta / IT) — modèle pour ACC-SW2 et ACC-SW3 =====
+hostname ACC-SW1
+no ip domain-lookup
+service password-encryption
+enable secret Cyber#2026
+spanning-tree mode rapid-pvst
+spanning-tree portfast default
+spanning-tree portfast bpduguard default
+
+vlan 10
+ name DIRECTION
+vlan 20
+ name COMPTA
+vlan 30
+ name IT-DEV
+vlan 99
+ name MGMT
+vlan 999
+ name BLACKHOLE
+
+! Trunks vers les deux cœurs
+interface range gig0/1 - 2
+ description TRUNK-CORE
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30,99
+ switchport trunk native vlan 999
+ switchport nonegotiate
+
+! Ports utilisateurs (adapter les plages par VLAN)
+interface range fa0/1 - 8
+ description DIRECTION
+ switchport mode access
+ switchport access vlan 10
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ storm-control broadcast level 20
+interface range fa0/9 - 16
+ description COMPTA
+ switchport mode access
+ switchport access vlan 20
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+interface range fa0/17 - 22
+ description IT-DEV
+ switchport mode access
+ switchport access vlan 30
+ switchport port-security
+ switchport port-security maximum 3
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+! Ports inutilisés
+interface range fa0/23 - 24
+ description INUTILISE
+ switchport mode access
+ switchport access vlan 999
+ shutdown
+
+! Protections L2
+ip dhcp snooping
+ip dhcp snooping vlan 10,20,30
+no ip dhcp snooping information option
+interface range gig0/1 - 2
+ ip dhcp snooping trust
+ ip arp inspection trust
+interface range fa0/1 - 22
+ ip dhcp snooping limit rate 15
+ip arp inspection vlan 10,20,30
+errdisable recovery cause psecure-violation
+errdisable recovery cause bpduguard
+errdisable recovery interval 300
+
+! Management
+interface vlan 99
+ ip address 10.10.99.11 255.255.255.0
+ no shutdown
+ip default-gateway 10.10.99.1
+ip domain-name cybercorp.local
+username admin privilege 15 secret Cyber#2026
+crypto key generate rsa modulus 2048
+ip ssh version 2
+line vty 0 15
+ login local
+ transport input ssh
+ access-class 10 in
+access-list 10 permit 10.10.99.0 0.0.0.255
+access-list 10 permit 10.10.30.0 0.0.0.255
+logging host 10.10.80.10
+service timestamps log datetime msec
+ntp server 10.10.40.12
+no ip http server
+end
+wr
+! ACC-SW2 : VLAN 40 (serveurs) + 80 (SOC), IP mgmt 10.10.99.12, trunk allowed 40,80,99
+! ACC-SW3 : VLAN 50 (voix) + 60/70 (Wi-Fi), IP mgmt 10.10.99.13, voice vlan 50 sur les ports téléphones

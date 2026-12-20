@@ -1,0 +1,25 @@
+! ===== DMZ-SW (switch de la DMZ, derrière l'ASA gig1/3) =====
+hostname DMZ-SW
+no ip domain-lookup
+enable secret Cyber#2026
+interface gig0/1
+ description VERS-FW-ASA
+ switchport mode access
+interface range fa0/1 - 6
+ description SERVEURS-DMZ
+ switchport mode access
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+interface range fa0/7 - 24
+ shutdown
+interface vlan 1
+ ip address 172.16.100.2 255.255.255.0
+ no shutdown
+ip default-gateway 172.16.100.1
+end
+wr
+! Serveurs : WEB 172.16.100.10 · DNS 172.16.100.11 · MAIL 172.16.100.12 — passerelle 172.16.100.1
